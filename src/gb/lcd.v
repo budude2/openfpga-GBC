@@ -114,9 +114,10 @@ always @(posedge clk_sys) begin
 	end
 end
 
-reg [14:0] vbuffer[32768];
+// 160 x 144 pixels: the depth is the picture's, to save block RAM (RndMnkIII, Analogizer)
+reg [14:0] vbuffer[23040];
 //always @(posedge clk_sys) if(pix_wr) vbuffer[{vbuffer_in_bank, vbuffer_inptr}] <= (on & blank_output) ? blank_data : data;
-always @(posedge clk_sys) if(pix_wr) vbuffer[vbuffer_inptr] <= (on & blank_output) ? blank_data : data;
+always @(posedge clk_sys) if(pix_wr && vbuffer_inptr < 15'd23040) vbuffer[vbuffer_inptr] <= (on & blank_output) ? blank_data : data;
 
 // Mode 00:  h-blank
 // Mode 01:  v-blank

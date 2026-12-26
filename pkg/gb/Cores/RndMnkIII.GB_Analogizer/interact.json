@@ -1,0 +1,238 @@
+{
+  "interact": {
+    "magic": "APF_VER_1",
+    "variables": [
+      {
+        "name": "Reset core",
+        "id": 10,
+        "type": "action",
+        "enabled": true,
+        "address": "0xF0000000",
+        "value": 1
+      },
+      {
+        "name": "CRT picture",
+        "id": 1100,
+        "type": "list",
+        "enabled": true,
+        "persist": true,
+        "address": "0xF3000000",
+        "mask": "0xFFFFFFF8",
+        "defaultval": 1,
+        "options": [
+          {
+            "name": "240p 1x",
+            "value": 0
+          },
+          {
+            "name": "240p 1.5x",
+            "value": 1
+          },
+          {
+            "name": "240p 5:3 full",
+            "value": 2
+          },
+          {
+            "name": "480i 3x",
+            "value": 3
+          },
+          {
+            "name": "480p 3x YPbPr",
+            "value": 4
+          }
+        ]
+      },
+      {
+        "name": "CRT rows",
+        "id": 1101,
+        "type": "list",
+        "enabled": true,
+        "persist": true,
+        "address": "0xF3000000",
+        "mask": "0xFFFFFFF7",
+        "defaultval": 0,
+        "options": [
+          {
+            "name": "Sharp",
+            "value": 0
+          },
+          {
+            "name": "Smooth",
+            "value": 8
+          }
+        ]
+      },
+      {
+        "name": "CRT palette",
+        "id": 1102,
+        "type": "list",
+        "enabled": true,
+        "persist": true,
+        "address": "0xF3000000",
+        "mask": "0xFFFFFFCF",
+        "defaultval": 0,
+        "options": [
+          {
+            "name": "As core",
+            "value": 0
+          },
+          {
+            "name": "DMG green",
+            "value": 16
+          },
+          {
+            "name": "Pocket grey",
+            "value": 32
+          },
+          {
+            "name": "GB Light",
+            "value": 48
+          }
+        ]
+      },
+      {
+        "name": "CRT sync",
+        "id": 1104,
+        "type": "list",
+        "enabled": true,
+        "persist": true,
+        "address": "0xF3000000",
+        "mask": "0xFFFFFDFF",
+        "defaultval": 0,
+        "options": [
+          {
+            "name": "Stable",
+            "value": 0
+          },
+          {
+            "name": "Low latency",
+            "value": 512
+          }
+        ]
+      },
+      {
+        "name": "SNAC pads",
+        "id": 1103,
+        "type": "list",
+        "enabled": true,
+        "persist": true,
+        "address": "0xF3000000",
+        "mask": "0xFFFFFE3F",
+        "defaultval": 0,
+        "options": [
+          {
+            "name": "Analogizer.bin",
+            "value": 0
+          },
+          {
+            "name": "1st > P1",
+            "value": 64
+          },
+          {
+            "name": "1st > P2",
+            "value": 128
+          },
+          {
+            "name": "1>P1 2>P2",
+            "value": 192
+          },
+          {
+            "name": "1>P2 2>P1",
+            "value": 256
+          }
+        ]
+      },
+      {
+        "name": "Enable SGB",
+        "id": 1000,
+        "type": "check",
+        "enabled": true,
+        "persist": true,
+        "address": "0xF1000000",
+        "mask": "0xFFFFFFFE",
+        "defaultval": 0,
+        "value": 1
+      },
+      {
+        "name": "Enable Border",
+        "id": 1001,
+        "type": "check",
+        "persist": true,
+        "enabled": true,
+        "address": "0xF2000000",
+        "mask": "0xFFFFFFEF",
+        "defaultval": "0x00000010",
+        "value": "0x00000010"
+      },
+      {
+        "name": "Custom Palette",
+        "id": 1002,
+        "type": "list",
+        "enabled": true,
+        "persist": true,
+        "address": "0xF2000000",
+        "mask": "0xFFFFFF9F",
+        "defaultval": 1,
+        "options": [
+          {
+            "name": "Off",
+            "value": "0x00"
+          },
+          {
+            "name": "Auto",
+            "value": "0x20"
+          },
+          {
+            "name": "Force",
+            "value": "0x60"
+          }
+        ]
+      },
+      {
+        "name": "SNAC PSX rumble",
+        "id": 1003,
+        "type": "check",
+        "enabled": true,
+        "persist": true,
+        "address": "0xF2000000",
+        "mask": "0xFFFFFFFE",
+        "defaultval": "0x00000001",
+        "value": "0x00000001"
+      },
+      {
+        "name": "Enable FF",
+        "id": 1004,
+        "type": "check",
+        "enabled": true,
+        "persist": true,
+        "address": "0xF2000000",
+        "mask": "0xFFFFFFF7",
+        "defaultval": "0x00000008",
+        "value": "0x00000008"
+      },
+      {
+        "name": "Enable FF Sound",
+        "id": 1005,
+        "type": "check",
+        "enabled": true,
+        "persist": true,
+        "address": "0xF2000000",
+        "defaultval": 0,
+        "mask": "0xFFFFFFFB",
+        "value": "0x00000004"
+      },
+      {
+        "name": "No Audio Pops",
+        "id": 1006,
+        "type": "check",
+        "enabled": true,
+        "persist": true,
+        "address": "0xF2000000",
+        "mask": "0xFFFFFF7F",
+        "defaultval": "0x00000000",
+        "value": "0x00000080"
+      }
+    ],
+    "messages": []
+  }
+}

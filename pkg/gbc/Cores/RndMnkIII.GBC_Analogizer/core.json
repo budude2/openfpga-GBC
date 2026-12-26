@@ -2,13 +2,16 @@
   "core": {
     "magic": "APF_VER_1",
     "metadata": {
-      "platform_ids": ["gb"],
-      "shortname": "GB",
-      "description": "Game Boy",
-      "author": "budude2",
-      "url": "https://github.com/budude2/openfpga-GBC",
-      "version": "1.4.0",
-      "date_release": "2026-04-12"
+      "platform_ids": [
+        "gbc",
+        "analogizer"
+      ],
+      "shortname": "GBC_Analogizer",
+      "description": "Game Boy Color",
+      "author": "RndMnkIII",
+      "url": "https://github.com/RndMnkIII/Analogizer_openfpga-GBC",
+      "version": "1.4.3",
+      "date_release": "2026-12-26"
     },
     "framework": {
       "target_product": "Analogue Pocket",
@@ -20,14 +23,14 @@
       },
       "hardware": {
         "link_port": true,
-        "cartridge_adapter": "0x01000000"
+        "cartridge_adapter": 0
       }
     },
     "cores": [
       {
         "name": "default",
         "id": 0,
-        "filename": "gb.rbf_r"
+        "filename": "gbc.rbf_r"
       }
     ]
   }

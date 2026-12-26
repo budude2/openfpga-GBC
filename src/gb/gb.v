@@ -214,7 +214,9 @@ wire hdma_sel_ext_bus = hdma_sel_rom | hdma_sel_cram;
 
 wire sc_start;
 wire sc_shiftclock;
-wire [7:0] sc_r = {sc_start,6'h3F,sc_shiftclock};
+wire sc_fast;
+// bit 1 (high speed) only exists in CGB mode, it reads as 1 otherwise
+wire [7:0] sc_r = {sc_start,5'h1F,(isGBC & isGBC_mode) ? sc_fast : 1'b1,sc_shiftclock};
 
 wire irq_ack;
 wire [7:0] irq_vec;
@@ -456,6 +458,7 @@ link link (
   .cpu_wr_n(cpu_wr_n_edge),
   .sc_start_in(cpu_do[7]),
   .sc_int_clock_in(cpu_do[0]),
+  .sc_fast_in(isGBC & isGBC_mode & cpu_do[1]),
 
   .sb_in(cpu_do),
 
@@ -468,6 +471,7 @@ link link (
   .serial_irq(serial_irq),
   .sc_start(sc_start),
   .sc_int_clock(sc_shiftclock),
+  .sc_fast(sc_fast),
 	
   .SaveStateBus_Din  (SaveStateBus_Din ), 
   .SaveStateBus_Adr  (SaveStateBus_Adr ),

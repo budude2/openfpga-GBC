@@ -312,7 +312,7 @@ set_global_assignment -name PHYSICAL_SYNTHESIS_COMBO_LOGIC ON
 set_global_assignment -name PHYSICAL_SYNTHESIS_REGISTER_DUPLICATION ON
 set_global_assignment -name PHYSICAL_SYNTHESIS_REGISTER_RETIMING ON
 set_global_assignment -name PHYSICAL_SYNTHESIS_ASYNCHRONOUS_SIGNAL_PIPELINING ON
-set_global_assignment -name FITTER_EFFORT "FAST FIT"
+set_global_assignment -name FITTER_EFFORT "STANDARD FIT"
 set_global_assignment -name ROUTER_LCELL_INSERTION_AND_LOGIC_DUPLICATION ON
 
 # Assembler Assignments
@@ -805,6 +805,8 @@ set_global_assignment -name VHDL_FILE gb/speedcontrol.vhd
 set_global_assignment -name VERILOG_FILE gb/sgb.v
 set_global_assignment -name SYSTEMVERILOG_FILE gb/sdram.sv
 set_global_assignment -name VERILOG_FILE gb/lcd.v
+set_global_assignment -name SYSTEMVERILOG_FILE gb/gb_crt.sv
+set_global_assignment -name QIP_FILE analogizer/analogizer.qip
 set_global_assignment -name VERILOG_FILE gb/gb.v
 set_global_assignment -name VERILOG_FILE gb/cart.v
 set_global_assignment -name SYSTEMVERILOG_FILE core/core_top.sv

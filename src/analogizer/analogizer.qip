@@ -1,0 +1,24 @@
+# Analogizer layer (openFPGA_Pocket_Analogizer v1.4 by @RndMnkIII)
+# Include from a core QSF with:
+#   set_global_assignment -name QIP_FILE <relative path>/analogizer/analogizer.qip
+# Self-contained: the synchronizer (analogizer_synch) is defined in analogizer_layer.sv.
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) analogizer_layer.sv]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) analogizer_guncon.sv]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) rtl/guncon_sio.sv]
+set_global_assignment -name VERILOG_FILE       [file join $::quartus(qip_path) rtl/openFPGA_Pocket_Analogizer.v]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) rtl/openFPGA_Pocket_Analogizer_SNAC.sv]
+set_global_assignment -name VERILOG_FILE       [file join $::quartus(qip_path) rtl/vga_out_sw.v]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) rtl/yc_out_legacy.sv]
+set_global_assignment -name VERILOG_FILE       [file join $::quartus(qip_path) rtl/scandoubler_2.v]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) rtl/hq2x.sv]
+set_global_assignment -name VERILOG_FILE       [file join $::quartus(qip_path) rtl/scanlines_analogizer.v]
+set_global_assignment -name VERILOG_FILE       [file join $::quartus(qip_path) rtl/clock_divider_fract.v]
+set_global_assignment -name VERILOG_FILE       [file join $::quartus(qip_path) rtl/serlatch_gc.v]
+set_global_assignment -name VERILOG_FILE       [file join $::quartus(qip_path) rtl/pcengine_gc.v]
+set_global_assignment -name VERILOG_FILE       [file join $::quartus(qip_path) rtl/pcengine_game_controller_multitap.v]
+set_global_assignment -name VERILOG_FILE       [file join $::quartus(qip_path) rtl/dualshock_controller.v]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) rtl/analogizer_psx.sv]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) rtl/analogizer_n64.sv]
+set_global_assignment -name VHDL_FILE          [file join $::quartus(qip_path) rtl/debounce.vhd]
+set_global_assignment -name VHDL_FILE          [file join $::quartus(qip_path) rtl/ps2_keyboard.vhd]
+set_global_assignment -name SDC_FILE           [file join $::quartus(qip_path) analogizer.sdc]

@@ -232,29 +232,34 @@ assign port_tran_sd_dir = 1'b0;     // SD is input and not used
 assign video_skip       = 1'b0;
 
 // tie off the rest of the pins we are not using
-assign cram0_a     = 'h0;
-assign cram0_dq    = {16{1'bZ}};
-assign cram0_clk   = 0;
-assign cram0_adv_n = 1;
-assign cram0_cre   = 0;
-assign cram0_ce0_n = 1;
-assign cram0_ce1_n = 1;
-assign cram0_oe_n  = 1;
-assign cram0_we_n  = 1;
-assign cram0_ub_n  = 1;
-assign cram0_lb_n  = 1;
+// cellular PSRAM 0 and 1: the frame buffer of the CRT output (gb_crt), asynchronous mode
+wire [21:16] crt_cram_a;
+wire [15:0]  crt_cram0_do, crt_cram1_do;
+wire         crt_cram_drive, crt_cram_adv_n, crt_cram_ce_n, crt_cram_oe_n, crt_cram_we_n;
 
-assign cram1_a     = 'h0;
-assign cram1_dq    = {16{1'bZ}};
+assign cram0_a     = crt_cram_a;
+assign cram0_dq    = crt_cram_drive ? crt_cram0_do : {16{1'bZ}};
+assign cram0_clk   = 0;
+assign cram0_adv_n = crt_cram_adv_n;
+assign cram0_cre   = 0;
+assign cram0_ce0_n = crt_cram_ce_n;
+assign cram0_ce1_n = 1;
+assign cram0_oe_n  = crt_cram_oe_n;
+assign cram0_we_n  = crt_cram_we_n;
+assign cram0_ub_n  = crt_cram_ce_n;
+assign cram0_lb_n  = crt_cram_ce_n;
+
+assign cram1_a     = crt_cram_a;
+assign cram1_dq    = crt_cram_drive ? crt_cram1_do : {16{1'bZ}};
 assign cram1_clk   = 0;
-assign cram1_adv_n = 1;
+assign cram1_adv_n = crt_cram_adv_n;
 assign cram1_cre   = 0;
-assign cram1_ce0_n = 1;
+assign cram1_ce0_n = crt_cram_ce_n;
 assign cram1_ce1_n = 1;
-assign cram1_oe_n  = 1;
-assign cram1_we_n  = 1;
-assign cram1_ub_n  = 1;
-assign cram1_lb_n  = 1;
+assign cram1_oe_n  = crt_cram_oe_n;
+assign cram1_we_n  = crt_cram_we_n;
+assign cram1_ub_n  = crt_cram_ce_n;
+assign cram1_lb_n  = crt_cram_ce_n;
 
 assign sram_a      = 'h0;
 assign sram_dq     = {16{1'bZ}};
@@ -468,12 +473,19 @@ always_comb begin
     32'hF8xxxxxx: begin bridge_rd_data = cmd_bridge_rd_data;          end
     32'hF1000000: begin bridge_rd_data = int_bridge_read_data;        end
     32'hF2000000: begin bridge_rd_data = int_bridge_read_data;        end
+    32'hF3000000: begin bridge_rd_data = int_bridge_read_data;        end
+    32'hF7xxxxxx: begin bridge_rd_data = ana_bridge_rd_data;          end
     default:      begin bridge_rd_data = 0;                           end
   endcase
 end
 
 reg [31:0] boot_settings = 32'h0;
 reg [31:0] run_settings  = 32'h0;
+reg [31:0] crt_settings  = 32'h1;   // [2:0] size, [3] smooth, [5:4] palette, [8:6] SNAC pads, [9] CRT low latency
+wire [31:0] ana_bridge_rd_data;
+wire [31:0] cont1_key_mix, cont2_key_mix;   // Pocket pads mixed with SNAC (Analogizer)
+wire [15:0] snac_p3_key, snac_p4_key;
+wire        pocket_blank;                   // analogizer.bin: Pocket screen off
 logic [31:0] int_bridge_read_data;
 
 always_ff @(posedge clk_74a) begin
@@ -484,6 +496,7 @@ always_ff @(posedge clk_74a) begin
       32'hF0000000: begin /*         RESET ONLY          */ reset_timer <= 1; end //! Reset Core Command
       32'hF1000000: begin boot_settings  <= bridge_wr_data; reset_timer <= 1; end //! System Settings
       32'hF2000000: begin run_settings   <= bridge_wr_data;                   end //! Runtime settings
+      32'hF3000000: begin crt_settings   <= bridge_wr_data;                   end //! Analogizer settings
     endcase
   end
 
@@ -491,6 +504,7 @@ always_ff @(posedge clk_74a) begin
     case (bridge_addr)
       32'hF1000000: begin int_bridge_read_data  <= boot_settings;  end //! System Settings
       32'hF2000000: begin int_bridge_read_data  <= run_settings;   end //! Runtime settings
+      32'hF3000000: begin int_bridge_read_data  <= crt_settings;   end //! Analogizer settings
     endcase
   end
 end
@@ -503,13 +517,12 @@ logic [31:0] boot_settings_s, run_settings_s;
 synch_3               s01 (pll_core_locked, pll_core_locked_s,  clk_ram);
 synch_3               s02 (reset_n,         reset_n_s,          clk_sys);
 synch_3               s03 (core_reset,      external_reset_s,   clk_sys);
-synch_3 #(.WIDTH(32)) s04 (cont1_key,       cont1_key_s,        clk_sys);
-synch_3 #(.WIDTH(32)) s05 (cont2_key,       cont2_key_s,        clk_sys);
-synch_3 #(.WIDTH(32)) s06 (cont3_key,       cont3_key_s,        clk_sys);
-synch_3 #(.WIDTH(32)) s07 (cont4_key,       cont4_key_s,        clk_sys);
+synch_3 #(.WIDTH(32)) s04 (cont1_key_mix, cont1_key_s,        clk_sys);
+synch_3 #(.WIDTH(32)) s05 (cont2_key_mix, cont2_key_s,        clk_sys);
+synch_3 #(.WIDTH(32)) s06 (cont3_key | {16'd0, snac_p3_key}, cont3_key_s,        clk_sys);
+synch_3 #(.WIDTH(32)) s07 (cont4_key | {16'd0, snac_p4_key}, cont4_key_s,        clk_sys);
 synch_3 #(.WIDTH(32)) s08 (boot_settings,   boot_settings_s,    clk_sys);
 synch_3 #(.WIDTH(32)) s09 (run_settings,    run_settings_s,     clk_sys);
-synch_3               s10 (osnotify_adapter_play, cart_physical_mode, clk_sys);
 
 logic sgb_en, rumble_en, originalcolors, ff_snd_en, ff_en, sgb_border_en, gba_en, audio_no_pops;
 logic [1:0] tint;
@@ -688,10 +701,8 @@ logic ioctl_wr, dn_write, cart_ready, cram_rd, cram_wr;
 logic [24:0] ioctl_addr;
 logic [15:0] ioctl_dout;
 logic boot_download, cart_download, palette_download, sgb_border_download, cgb_boot_download, dmg_boot_download, sgb_boot_download;
-logic cart_physical_mode, rumble_cart_wr, rumble_cart_rumble;
-logic cart_oe_backend, cart_phi, cart_speed_prev;
+logic cart_oe_backend;
 logic [7:0] cart_do_backend;
-logic [5:0] cart_phi_counter;
 
 always_comb begin
   cart_download       = 0;
@@ -716,16 +727,6 @@ always_comb begin
 end
 
 reg isGBC = `isgbc;
-
-wire backend_cart_rd = ~cart_physical_mode & cart_rd;
-wire backend_cart_wr = ~cart_physical_mode & cart_wr;
-wire cart_access = cart_physical_mode & (cart_rd | cart_wr);
-wire cart_read_access = cart_access & ~cart_wr;
-wire cart_write_access = cart_access & cart_wr;
-wire [5:0] cart_phi_period_m1 = speed ? 6'd15 : 6'd31;
-wire [5:0] cart_phi_high_m1 = speed ? 6'd11 : 6'd23;
-wire cart_phi_fall = cart_physical_mode && (cart_phi_counter == cart_phi_high_m1);
-wire cart_phi_rise = cart_physical_mode && (cart_phi_counter == cart_phi_period_m1);
 
 wire  [1:0] sdram_ds     =  cart_download ? 2'b11 : {mbc_addr[0], ~mbc_addr[0]};
 wire [15:0] sdram_do;
@@ -776,42 +777,11 @@ wire rumbling;
 wire RTC_inuse;
 
 assign cart_wait_n = 1'b1;
-assign cart_do = cart_physical_mode ? cart_tran_bank1 : cart_do_backend;
-assign cart_oe = cart_physical_mode ? cart_read_access : cart_oe_backend;
+assign cart_do = cart_do_backend;
+assign cart_oe = cart_oe_backend;
 
-assign cart_tran_bank3     = cart_access ? cart_addr[7:0] : {6'hzz, rumble_cart_rumble, 1'bz};
-assign cart_tran_bank3_dir = 1'b1;
-
-assign cart_tran_bank2     = cart_physical_mode ? {cart_a15, cart_addr[14:8]} : 8'hzz;
-assign cart_tran_bank2_dir = cart_physical_mode;
-
-assign cart_tran_bank1     = cart_write_access ? cart_di : 8'hzz;
-assign cart_tran_bank1_dir = cart_write_access;
-
-assign cart_tran_bank0     = cart_physical_mode
-                           ? {cart_phi,
-                              cart_access ? ~cart_wr : rumble_cart_wr,
-                              cart_access ? cart_wr : 1'b1,
-                              cart_access ? nCS : 1'b1}
-                           : {1'bz, rumble_cart_wr, 2'hz};
-assign cart_tran_bank0_dir = 1'b1;
-
-assign cart_tran_pin30       = 1'b0;
-assign cart_tran_pin30_dir   = 1'b0;
-assign cart_pin30_pwroff_reset = 1'b1;
-
-assign cart_tran_pin31       = 1'bz;
-assign cart_tran_pin31_dir   = 1'b0;
-
-rumbler rumbler_module
-(
-  .clk          ( clk_sys             ),
-  .reset        ( reset               ),
-  .rumble_en    ( rumble_en           ),
-  .rumbling     ( rumbling            ),
-  .cart_wr      ( rumble_cart_wr      ),
-  .cart_rumble  ( rumble_cart_rumble  )
-);
+// The cartridge port belongs to the Analogizer (u_analogizer, at the end of this file):
+// there is no support for game cartridges in it. Rumble goes to a PSX pad on SNAC.
 
 reg ce_32k; // 32768Hz clock for RTC
 reg [9:0] ce_32k_div;
@@ -847,8 +817,8 @@ cart_top cart
 
   .cart_addr                  ( cart_addr               ),
   .cart_a15                   ( cart_a15                ),
-  .cart_rd                    ( backend_cart_rd         ),
-  .cart_wr                    ( backend_cart_wr         ),
+  .cart_rd                    ( cart_rd                 ),
+  .cart_wr                    ( cart_wr                 ),
   .cart_do                    ( cart_do_backend         ),
   .cart_di                    ( cart_di                 ),
   .cart_oe                    ( cart_oe_backend         ),
@@ -908,28 +878,6 @@ cart_top cart
   
   .rumbling                   ( rumbling                )
 );
-
-always_ff @(posedge clk_sys) begin
-  if (reset || !cart_physical_mode) begin
-    cart_phi_counter <= 6'd0;
-    cart_speed_prev  <= speed;
-    cart_phi         <= 1'b1;
-  end else begin
-    cart_speed_prev <= speed;
-    if (speed != cart_speed_prev) begin
-      cart_phi_counter <= 6'd0;
-      cart_phi         <= 1'b1;
-    end else if (cart_phi_rise) begin
-      cart_phi_counter <= 6'd0;
-      cart_phi         <= 1'b1;
-    end else begin
-      cart_phi_counter <= cart_phi_counter + 6'd1;
-      if (cart_phi_fall) begin
-        cart_phi <= 1'b0;
-      end
-    end
-  end
-end
 
 reg [127:0] palette = 128'h828214517356305A5F1A3B4900000000;
 
@@ -1250,6 +1198,9 @@ assign video_de           = video_de_reg;
 assign video_hs           = video_hs_reg;
 assign video_vs           = video_vs_reg;
 
+wire pocket_blank_vid;
+synch_3 s_blank (pocket_blank, pocket_blank_vid, clk_vid);
+
 wire [7:0] lum;
 assign lum = (21 * video_rgb_reg[23:16] + 72 * video_rgb_reg[15:8] + 7 * video_rgb_reg[7:0]) / 100;
 
@@ -1265,7 +1216,9 @@ always_comb begin
       video_rgb[2:0]   = 0;
     end
   end else begin
-    if (bw_en) begin
+    if (pocket_blank_vid) begin
+      video_rgb = 24'd0;
+    end else if (bw_en) begin
       video_rgb = {lum, lum, lum};
     end else begin
       video_rgb = video_rgb_reg;
@@ -1330,5 +1283,106 @@ always_ff @(posedge clk_sys) begin : ffwd
 
   fast_forward <= (fastforward | ff_latch);
 end
+
+
+// ============================================================== ANALOGIZER
+// Analog video and SNAC controllers on the cartridge port, set up by analogizer.bin.
+// The video it shows is made by gb_crt from the picture of lcd.v; the Pocket screen, the
+// Dock and the link port work as before.
+wire [31:0] crt_settings_s;
+synch_3 #(.WIDTH(32)) s_crt (crt_settings, crt_settings_s, clk_sys);
+
+wire [3:0]  ana_video_type;
+wire [23:0] crt_rgb;
+wire        crt_hs, crt_vs, crt_cs, crt_de;
+
+gb_crt u_crt (
+  .clk_w      ( clk_ram                 ),
+  .ce_w       ( ce_pix                  ),
+  .rgb_w      ( video_rgb_gb            ),
+  .hbl_w      ( h_blank                 ),
+  .vbl_w      ( v_blank                 ),
+  .border_w   ( sgb_border_en & sgb_en  ),
+  .mono_w     ( ~isGBC & ~(|tint & ~bw_en) & ~sgb_pal_en ),
+
+  .clk        ( clk_sys                 ),
+  .lowlat     ( crt_settings_s[9]       ),
+  .size       ( crt_settings_s[2:0]     ),
+  .smooth     ( crt_settings_s[3]       ),
+  .palette    ( crt_settings_s[5:4]     ),
+  .video_type ( ana_video_type          ),
+
+  .out_rgb    ( crt_rgb                 ),
+  .out_hs     ( crt_hs                  ),
+  .out_vs     ( crt_vs                  ),
+  .out_cs     ( crt_cs                  ),
+  .out_de     ( crt_de                  ),
+
+  .cram_a     ( crt_cram_a              ),
+  .cram0_do   ( crt_cram0_do            ),
+  .cram1_do   ( crt_cram1_do            ),
+  .cram0_di   ( cram0_dq                ),
+  .cram1_di   ( cram1_dq                ),
+  .cram_drive ( crt_cram_drive          ),
+  .cram_adv_n ( crt_cram_adv_n          ),
+  .cram_ce_n  ( crt_cram_ce_n           ),
+  .cram_oe_n  ( crt_cram_oe_n           ),
+  .cram_we_n  ( crt_cram_we_n           )
+);
+
+wire [2:0] padmap = crt_settings[8:6];   // clk_74a: 0 analogizer.bin, 1..4 assignment 0..3
+
+analogizer_layer #(
+  .MASTER_CLK_FREQ  ( 33_554_430          ),
+  .LINE_LENGTH      ( 256                 ),
+  .NTSC_PHASE_INC   ( 40'd117294552446 ),
+  .PAL_PHASE_INC    ( 40'd145280827859 ),
+  .COLORBURST_RANGE ( {7'd28, 10'd139, 10'd168} ),
+  .CONFIG_SLOT_ID   ( 16'd10              ),
+  .CONFIG_ADDR      ( 8'hF7               ),
+  .N64_PADS         ( 2                   )
+) u_analogizer (
+  .clk_74a ( clk_74a ), .reset_n ( reset_n ), .pll_locked ( pll_core_locked ),
+  .bridge_endian_little ( bridge_endian_little ), .bridge_addr ( bridge_addr ),
+  .bridge_rd ( bridge_rd ), .bridge_wr ( bridge_wr ), .bridge_wr_data ( bridge_wr_data ),
+  .bridge_rd_hit (), .bridge_rd_data ( ana_bridge_rd_data ),
+  // core_bridge_cmd answers every data slot request itself: the router is not used
+  .slot_req ( 1'b0 ), .slot_id ( 16'd0 ), .core_slot_req (), .core_slot_ack ( 1'b1 ), .core_slot_ok ( 1'b1 ),
+  .slot_ack (), .slot_ok (),
+
+  .cont1_key_in ( cont1_key ), .cont2_key_in ( cont2_key ),
+  .cont1_key_out ( cont1_key_mix ), .cont2_key_out ( cont2_key_mix ),
+  .cont1_joy_in ( cont1_joy ), .cont2_joy_in ( cont2_joy ),
+  .cont1_joy_out (), .cont2_joy_out (),
+  .stick_analog ( 1'b0 ), .snac_p3_key ( snac_p3_key ), .snac_p4_key ( snac_p4_key ),
+  .vib ( rumble_en & rumbling ),
+
+  // the native video inputs are not used: gb_crt is shown in every mode (rot_sel)
+  .clk_vid ( clk_sys ), .ce_pix ( 1'b0 ),
+  .r ( 8'd0 ), .g ( 8'd0 ), .b ( 8'd0 ),
+  .hs ( 1'b0 ), .vs ( 1'b0 ), .hblank ( 1'b1 ), .vblank ( 1'b1 ),
+  .pocket_blank_screen ( pocket_blank ),
+  .alt_clk ( 1'b0 ),
+
+  .video_type ( ana_video_type ),
+  .rot_sel ( 1'b1 ), .rot_ce ( 1'b1 ), .rot_rgb ( crt_rgb ),
+  .rot_hs ( crt_hs ), .rot_vs ( crt_vs ), .rot_cs ( crt_cs ), .rot_de ( crt_de ),
+
+  .kbd_ena (), .kbd_code_new (), .kbd_code (),
+  .assign_ovr_en ( padmap != 3'd0 ), .assign_ovr ( padmap[1:0] - 2'd1 ),
+
+  .gun_game ( 1'b0 ), .gun_cal_btn ( 1'b0 ), .gun_adj_btn ( 5'd0 ),
+  .gun_active (), .gun_aim_x (), .gun_aim_y (), .gun_fire (), .gun_bomb (), .gun_coin (),
+  .gun_two (), .gun_aim2_x (), .gun_aim2_y (), .gun_fire2 (), .gun_bomb2 (),
+  .gun_sync_low (),
+
+  .cart_tran_bank2 ( cart_tran_bank2 ), .cart_tran_bank2_dir ( cart_tran_bank2_dir ),
+  .cart_tran_bank3 ( cart_tran_bank3 ), .cart_tran_bank3_dir ( cart_tran_bank3_dir ),
+  .cart_tran_bank1 ( cart_tran_bank1 ), .cart_tran_bank1_dir ( cart_tran_bank1_dir ),
+  .cart_tran_bank0 ( cart_tran_bank0 ), .cart_tran_bank0_dir ( cart_tran_bank0_dir ),
+  .cart_tran_pin30 ( cart_tran_pin30 ), .cart_tran_pin30_dir ( cart_tran_pin30_dir ),
+  .cart_pin30_pwroff_reset ( cart_pin30_pwroff_reset ),
+  .cart_tran_pin31 ( cart_tran_pin31 ), .cart_tran_pin31_dir ( cart_tran_pin31_dir )
+);
 
 endmodule

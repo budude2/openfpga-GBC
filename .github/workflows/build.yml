@@ -1,0 +1,164 @@
+name: Build Analogizer cores (GB and GBC)
+
+on:
+  push:
+    branches: [master]
+    paths-ignore: ['**.md']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pocket-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  QUARTUS_IMAGE: raetro/quartus:21.1
+
+jobs:
+  sim:
+    name: Verilator tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y verilator
+      - name: CRT and VGA output
+        run: sim/crt/run.sh
+      - name: Link port
+        run: sim/link/run.sh
+
+  build:
+    name: Quartus ${{ matrix.variant }} + timing
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { variant: gb,  name: GB,  isgbc: 0 }
+          - { variant: gbc, name: GBC, isgbc: 1 }
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select the core
+        run: |
+          sed -i 's/^`define isgbc .*/`define isgbc ${{ matrix.isgbc }}/' src/core/core_top.sv
+          grep -q '^`define isgbc ${{ matrix.isgbc }}' src/core/core_top.sv
+
+      - name: Free disk space for the Quartus image
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          docker image prune -af >/dev/null
+
+      - name: Pull Quartus image
+        run: docker pull -q "$QUARTUS_IMAGE"
+
+      - name: Compile
+        run: |
+          set -o pipefail
+          docker run --rm -e HOME=/tmp -v "$GITHUB_WORKSPACE":/build -w /build/src "$QUARTUS_IMAGE" \
+            quartus_sh --flow compile ap_core 2>&1 | tee build.log
+          sudo chown -R "$USER" .
+
+      - name: Report errors
+        if: failure()
+        run: |
+          sudo chown -R "$USER" . || true
+          grep -E "^(Error|Critical Warning)" build.log | head -40 > errors.txt || true
+          python3 tools/annotate.py error "Quartus errors (${{ matrix.variant }})" errors.txt
+
+      - name: Report memories
+        if: always()
+        run: |
+          sudo chown -R "$USER" . || true
+          python3 .github/scripts/ram_report.py "RAM (${{ matrix.variant }})" src/output_files/ap_core.map.rpt
+
+      - name: Report resources
+        run: python3 tools/annotate.py notice "Fitter summary (${{ matrix.variant }})" src/output_files/ap_core.fit.summary
+
+      - name: Timing
+        id: timing
+        run: python3 .github/scripts/check_timing.py src/output_files/ap_core.sta.summary
+
+      - name: Failing paths
+        if: failure() && steps.timing.outcome == 'failure'
+        run: |
+          docker run --rm -e HOME=/tmp -v "$GITHUB_WORKSPACE":/build -w /build/src "$QUARTUS_IMAGE" \
+            quartus_sta -t /build/.github/scripts/failing_paths.tcl ap_core > paths.log 2>&1 || true
+          grep FAILPATH paths.log | head -20 > paths.txt || true
+          python3 tools/annotate.py error "Failing paths (${{ matrix.variant }})" paths.txt
+
+      - name: Package
+        run: |
+          version=$(python3 -c "import json;print(json.load(open('pkg/${{ matrix.variant }}/Cores/RndMnkIII.${{ matrix.name }}_Analogizer/core.json'))['core']['metadata']['version'])")
+          python3 tools/package.py ${{ matrix.variant }} src/output_files/ap_core.rbf "Analogizer-${{ matrix.name }}-Pocket-$version.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Analogizer-${{ matrix.name }}-Pocket
+          path: Analogizer-*.zip
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reports-${{ matrix.variant }}
+          path: |
+            build.log
+            src/output_files/*.rpt
+            src/output_files/*.summary
+          if-no-files-found: ignore
+
+  # The version in both core.json files must match .github/release-tag.
+  # Publishes the release named in .github/release-tag (notes: .github/release-notes.md)
+  # once, after a successful build on the master branch. CI creates the tag.
+  # A push whose head commit message holds [republish] replaces that release (and moves
+  # its tag to this commit); any other push leaves an existing release alone.
+  release:
+    name: Release
+    needs: [sim, build]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tag to publish
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          [ -f .github/release-tag ] || { echo "no release-tag"; exit 0; }
+          tag=$(tr -d ' \r\n' < .github/release-tag)
+          if gh release view "$tag" >/dev/null 2>&1; then
+            case "$HEAD_MSG" in
+              *"[republish]"*) echo "replace=yes" >> "$GITHUB_OUTPUT" ;;
+              *) echo "$tag already published"; exit 0 ;;
+            esac
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@v4
+        if: steps.tag.outputs.tag != ''
+        with:
+          pattern: Analogizer-*-Pocket
+          merge-multiple: true
+
+      - name: Publish
+        if: steps.tag.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          for z in GB GBC; do
+            [ -f "Analogizer-$z-Pocket-$TAG.zip" ] || { echo "release-tag $TAG does not match the version in core.json"; exit 1; }
+          done
+          # Delete only once the new ZIPs are here
+          if [ "${{ steps.tag.outputs.replace }}" = yes ]; then gh release delete "$TAG" --cleanup-tag -y; fi
+          gh release create "$TAG" Analogizer-*-Pocket-"$TAG".zip \
+            --target "$GITHUB_SHA" --title "Game Boy / Game Boy Color with Analogizer $TAG" \
+            --notes-file .github/release-notes.md

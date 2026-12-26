@@ -1,0 +1,1 @@
+Analogizer core by RndMnkIII, based on budude2's port of the MiSTer core. Do not insert a game cartridge.
