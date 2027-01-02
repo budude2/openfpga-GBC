@@ -6,7 +6,8 @@ module rumbler (
 	input logic rumbling,
 
 	output logic cart_wr,
-	output logic cart_rumble
+	output logic cart_rumble,
+	output logic active
 );
 
 assign cart_rumble = currRumble;
@@ -22,6 +23,9 @@ typedef enum {
 stateType currState, nextState;
 reg [31:0] currCount, nextCount;
 reg currRumble, nextRumble;
+
+// Keep A1 driven through setup and hold, even if the game stops rumbling.
+assign active = currState != IDLE;
 
 always_ff @(posedge clk) begin
     if(reset) begin

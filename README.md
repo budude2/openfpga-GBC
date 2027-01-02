@@ -12,6 +12,13 @@ Place the GBC bios in `/Assets/gbc/common` named "gbc_bios.bin", the GB bios in 
 ## Usage
 ROMs should be placed in `/Assets/gbc/common`, and `/Assets/gb/common`
 
+### Link cable
+Use a GB/GBC link cable. For a 5 V peer, insert a GB/GBC cartridge before
+starting the core, even when loading a ROM from the SD card. The Pocket's
+[cartridge switch selects the voltage for both ports](https://www.analogue.co/developer/docs/openfpga/external-hardware).
+Choose the ROM in the browser to play from SD. Only **Play Cartridge** selects
+the inserted game. Turn off **Enable Rumble** unless using a rumble pak.
+
 ## Features
 
 ### Supported
