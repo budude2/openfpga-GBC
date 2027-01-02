@@ -688,7 +688,7 @@ logic ioctl_wr, dn_write, cart_ready, cram_rd, cram_wr;
 logic [24:0] ioctl_addr;
 logic [15:0] ioctl_dout;
 logic boot_download, cart_download, palette_download, sgb_border_download, cgb_boot_download, dmg_boot_download, sgb_boot_download;
-logic cart_physical_mode, rumble_cart_wr, rumble_cart_rumble;
+logic cart_physical_mode, rumble_cart_wr, rumble_cart_rumble, rumble_active;
 logic cart_oe_backend, cart_phi, cart_speed_prev;
 logic [7:0] cart_do_backend;
 logic [5:0] cart_phi_counter;
@@ -779,8 +779,11 @@ assign cart_wait_n = 1'b1;
 assign cart_do = cart_physical_mode ? cart_tran_bank1 : cart_do_backend;
 assign cart_oe = cart_physical_mode ? cart_read_access : cart_oe_backend;
 
-assign cart_tran_bank3     = cart_access ? cart_addr[7:0] : {6'hzz, rumble_cart_rumble, 1'bz};
-assign cart_tran_bank3_dir = 1'b1;
+// The link port shares cartridge power. During SD play use the APF template's
+// idle bus and reset clamp. Rumble commands need bank 3 (A1) and /WR.
+assign cart_tran_bank3     = cart_physical_mode ? cart_addr[7:0] :
+                             rumble_active ? {6'b0, rumble_cart_rumble, 1'b0} : 8'hzz;
+assign cart_tran_bank3_dir = cart_physical_mode | rumble_active;
 
 assign cart_tran_bank2     = cart_physical_mode ? {cart_a15, cart_addr[14:8]} : 8'hzz;
 assign cart_tran_bank2_dir = cart_physical_mode;
@@ -790,15 +793,15 @@ assign cart_tran_bank1_dir = cart_write_access;
 
 assign cart_tran_bank0     = cart_physical_mode
                            ? {cart_phi,
-                              cart_access ? ~cart_wr : rumble_cart_wr,
+                              ~cart_wr,
                               cart_access ? cart_wr : 1'b1,
                               cart_access ? nCS : 1'b1}
-                           : {1'bz, rumble_cart_wr, 2'hz};
+                           : {1'b1, rumble_cart_wr, 2'b11};
 assign cart_tran_bank0_dir = 1'b1;
 
 assign cart_tran_pin30       = 1'b0;
-assign cart_tran_pin30_dir   = 1'b0;
-assign cart_pin30_pwroff_reset = 1'b1;
+assign cart_tran_pin30_dir   = cart_physical_mode ? 1'b0 : 1'bz;
+assign cart_pin30_pwroff_reset = cart_physical_mode;
 
 assign cart_tran_pin31       = 1'bz;
 assign cart_tran_pin31_dir   = 1'b0;
@@ -810,7 +813,8 @@ rumbler rumbler_module
   .rumble_en    ( rumble_en           ),
   .rumbling     ( rumbling            ),
   .cart_wr      ( rumble_cart_wr      ),
-  .cart_rumble  ( rumble_cart_rumble  )
+  .cart_rumble  ( rumble_cart_rumble  ),
+  .active       ( rumble_active       )
 );
 
 reg ce_32k; // 32768Hz clock for RTC
